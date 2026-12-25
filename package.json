@@ -1,0 +1,65 @@
+{
+  "name": "dsh-feature-memo-notes",
+  "version": "1.0.0",
+  "description": "Feature memo and quick reference tool: summarizes conversations into shareable feature change notes, with duplicate checks, group and tag filtering, AI-assisted merge, status review and a local-only trash.",
+  "type": "module",
+  "license": "MIT",
+  "author": "田兴捷",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ciao666/dsh-feature-memo-notes.git"
+  },
+  "homepage": "https://github.com/ciao666/dsh-feature-memo-notes#readme",
+  "bugs": {
+    "url": "https://github.com/ciao666/dsh-feature-memo-notes/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "memo",
+    "quick-reference",
+    "feature-memo",
+    "feature-notes",
+    "release-summary",
+    "tag-filter",
+    "local-first",
+    "developer"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.5"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "assets",
+    "screenshots.json",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-api-gateway"
+      ]
+    }
+  }
+}
