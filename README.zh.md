@@ -30,7 +30,7 @@ dsh plugin --profile web add github:ciao666/dsh-feature-memo-notes
 dsh plugin --profile web add file:C:/path/to/dsh-feature-memo-notes
 ```
 
-要求 DSH `^0.3.0-rc.5`（已在 `0.3.0-rc.5` 验证）。安装后如果界面没有出现，刷新 DSH 页面或重启 DSH。
+要求 DSH `^0.3.0-rc.5 || ^0.4.0-rc.1`（已在 `0.3.0-rc.5` 和 `0.4.0-rc.1` 验证）。安装后如果界面没有出现，刷新 DSH 页面或重启 DSH。
 
 ## 30 秒上手
 
@@ -86,7 +86,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-feature-memo-notes
 
 ## 兼容性
 
-声明 `engines.dsh: ^0.3.0-rc.5`，已在 DSH `0.3.0-rc.5`（Windows 桌面端）验证。
+声明 `engines.dsh: ^0.3.0-rc.5 || ^0.4.0-rc.1`，已在 DSH `0.3.0-rc.5` 和 `0.4.0-rc.1`（Windows 桌面端）验证。
 
 ## 许可证
 

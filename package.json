@@ -1,6 +1,6 @@
 {
   "name": "dsh-feature-memo-notes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Feature memo and quick reference tool: summarizes conversations into shareable feature change notes, with duplicate checks, group and tag filtering, AI-assisted merge, status review and a local-only trash.",
   "type": "module",
   "license": "MIT",
@@ -26,7 +26,7 @@
     "developer"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.5"
+    "dsh": "^0.3.0-rc.5 || ^0.4.0-rc.1"
   },
   "exports": {
     ".": "./index.js",

@@ -30,7 +30,7 @@ From a local checkout:
 dsh plugin --profile web add file:C:/path/to/dsh-feature-memo-notes
 ```
 
-Requires DSH `^0.3.0-rc.5` (tested on `0.3.0-rc.5`). After installing, refresh the DSH page or restart DSH if the client plugin is not visible yet.
+Requires DSH `^0.3.0-rc.5 || ^0.4.0-rc.1` (tested on `0.3.0-rc.5` and `0.4.0-rc.1`). After installing, refresh the DSH page or restart DSH if the client plugin is not visible yet.
 
 ## 30-second tour
 
@@ -86,7 +86,7 @@ Requires DSH `^0.3.0-rc.5` (tested on `0.3.0-rc.5`). After installing, refresh t
 
 ## Compatibility
 
-Declares `engines.dsh: ^0.3.0-rc.5`; verified on DSH `0.3.0-rc.5` (Windows desktop).
+Declares `engines.dsh: ^0.3.0-rc.5 || ^0.4.0-rc.1`; verified on DSH `0.3.0-rc.5` and `0.4.0-rc.1` (Windows desktop).
 
 ## License
 
