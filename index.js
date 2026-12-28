@@ -1,7 +1,7 @@
 /** Host half: local durable storage for the feature change quick-reference page. */
 import { randomUUID } from 'node:crypto'
 
-const SERVICE_KEY = 'quickref88432619.store'
+const SERVICE_KEY = 'quickref88432619:store'
 const NAMESPACE = 'quickref88432619'
 const DOMAIN_NAME = 'quickref_88432619'
 const TABLE = 'entries'

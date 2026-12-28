@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
 
     const PKG = 'dsh-feature-memo-notes'
     const NS = 'quickref88432619'
-    const SERVICE_KEY = 'quickref88432619.store'
+    const SERVICE_KEY = 'quickref88432619:store'
     const NAMESPACE = 'quickref88432619'
     const PANEL_ID = PKG + ':quickref'
     const STRICT_JSON = {
@@ -2607,15 +2607,15 @@ window.__ModuleLoader__.load({
         const layout = ctx.get('layout')
 
         // Resolve the Remote namespace once, from this plugin's own injected
-        // context. The dotted service key `remote.quickref88432619` is traced and
-        // can only be read here; re-reading it from a render callback throws
+        // context. The associated service key uses `:` (`remote:quickref88432619`)
+        // as required by DSH 0.4+; re-reading it from a render callback throws
         // "cannot get property ... without inject".
         let ns
         const remote = ctx.get('remote')
         if (remote && typeof remote.$mount === 'function') {
           try {
             await remote.$mount({ package: PKG, descriptors: DESCRIPTORS })
-            ns = ctx.get('remote.' + NAMESPACE)
+            ns = ctx.get('remote:' + NAMESPACE)
           } catch (error) {
             // Keep the panel usable: methods below report the failure instead of
             // blanking the page.
