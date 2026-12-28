@@ -1,7 +1,7 @@
 {
   "name": "dsh-feature-memo-notes",
-  "version": "1.0.2",
-  "description": "Feature memo and quick reference tool: summarizes conversations into shareable feature change notes, with duplicate checks, group and tag filtering, AI-assisted merge, status review and a local-only trash.",
+  "version": "1.0.3",
+  "description": "Feature memo and quick reference tool: summarizes conversations into shareable feature change notes, with duplicate checks, group and tag filtering, sorting, local screenshots, clickable file links, AI-assisted merge, status review and a local-only trash.",
   "type": "module",
   "license": "MIT",
   "author": "田兴捷",

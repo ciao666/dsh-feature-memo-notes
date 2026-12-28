@@ -1,5 +1,6 @@
 /** Host half: local durable storage for the feature change quick-reference page. */
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 
 const SERVICE_KEY = 'quickref88432619:store'
 const NAMESPACE = 'quickref88432619'
@@ -161,6 +162,8 @@ function normalizeRecord(input, existing) {
     // 人工新建或人工改状态时记为已确认；AI 直接写入的记录保持未确认。
     if (!existing || explicitStatus !== existingStatus) verifiedAt = now
   }
+  const order = Number.isFinite(input.order) ? input.order
+    : (Number.isFinite(existing?.order) ? existing.order : null)
   return {
     id: existing?.id ?? (typeof input.id === 'string' && input.id ? input.id : randomUUID()),
     kind: 'entry',
@@ -180,7 +183,66 @@ function normalizeRecord(input, existing) {
     sessionIds,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
+    order,
+    images: normalizeImages(input.images === undefined ? existing?.images : input.images),
   }
+}
+
+const MAX_IMAGES = 6
+const MAX_IMAGE_CHARS = 4_200_000
+const IMAGE_SRC_RE = /^(data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+|file:\/\/[^\s]+)$/i
+
+/** 图片只收 data URL 与 file:// 引用；旧记录缺字段时补空数组，保持向后兼容。 */
+function normalizeImages(input) {
+  if (!Array.isArray(input)) return []
+  const seen = new Set()
+  const result = []
+  for (const raw of input) {
+    if (typeof raw !== 'string') continue
+    const value = raw.trim()
+    if (!value || value.length > MAX_IMAGE_CHARS || !IMAGE_SRC_RE.test(value) || seen.has(value)) continue
+    seen.add(value)
+    result.push(value)
+    if (result.length >= MAX_IMAGES) break
+  }
+  return result
+}
+
+/** 把用户显式提供的 file:// 图片转成内嵌 data URL，避免面板渲染本地文件被拦截。 */
+async function resolveImageSources(input) {
+  if (!Array.isArray(input)) return input
+  const out = []
+  for (const item of input) {
+    if (typeof item !== 'string' || !item.startsWith('file://')) {
+      out.push(item)
+      continue
+    }
+    try {
+      const parsed = new URL(item)
+      if (parsed.protocol !== 'file:') { out.push(item); continue }
+      const pathname = decodeURIComponent(parsed.pathname)
+      const localPath = parsed.host
+        ? '\\\\' + parsed.host + pathname.replace(/\//g, '\\')
+        : (/^[A-Za-z]:/.test(pathname.replace(/^\//, '')) ? pathname.replace(/^\//, '').replace(/\//g, '\\') : pathname)
+      const bytes = await readFile(localPath)
+      // 超限或无法识别的图片不保留裸 file://（面板里会被浏览器拦截），由调用方按数量差异提示。
+      if (bytes.length > 3 * 1024 * 1024) continue
+      const mime = imageMime(bytes)
+      if (!mime) continue
+      out.push('data:' + mime + ';base64,' + bytes.toString('base64'))
+    } catch {
+      continue
+    }
+  }
+  return out
+}
+
+function imageMime(bytes) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
+  if (bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png'
+  if (bytes.length >= 4 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return 'image/gif'
+  if (bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') return 'image/webp'
+  return ''
 }
 
 function normalizeGroup(input, existing) {
@@ -198,16 +260,26 @@ function normalizeGroup(input, existing) {
   return { id, kind: 'group', name, order, createdAt: existing?.createdAt ?? now, updatedAt: now }
 }
 
+function compareByDate(a, b) {
+  if (a.date !== b.date) {
+    if (!a.date) return 1
+    if (!b.date) return -1
+    return a.date < b.date ? 1 : -1
+  }
+  if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1
+  return a.name.localeCompare(b.name)
+}
+
 function sortRecords(records) {
-  return records.sort((a, b) => {
-    if (a.date !== b.date) {
-      if (!a.date) return 1
-      if (!b.date) return -1
-      return a.date < b.date ? 1 : -1
-    }
-    if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1
-    return a.name.localeCompare(b.name)
-  })
+  if (records.some(record => Number.isFinite(record?.order))) {
+    return records.sort((a, b) => {
+      const ao = Number.isFinite(a?.order) ? a.order : Number.MAX_SAFE_INTEGER
+      const bo = Number.isFinite(b?.order) ? b.order : Number.MAX_SAFE_INTEGER
+      if (ao !== bo) return ao - bo
+      return compareByDate(a, b)
+    })
+  }
+  return records.sort(compareByDate)
 }
 
 function sortGroups(groups) {
@@ -335,7 +407,16 @@ class QuickRefStore {
     const existing = record && typeof record.id === 'string' ? table.get(record.id) : undefined
     if (existing?.kind === 'group') throw new TypeError('quickref: cannot overwrite a group')
     if (existing?.deletedAt) throw new TypeError('quickref: entry is in trash')
-    const saved = normalizeRecord(record, existing)
+    const saved = normalizeRecord(
+      record.images === undefined ? record : { ...record, images: await resolveImageSources(record.images) },
+      existing,
+    )
+    if (saved.order === null && !existing) {
+      const ordered = [...table.entries()]
+        .filter(([id, item]) => !String(id).startsWith('@quickref/') && item && item.kind !== 'group' && !item.deletedAt && Number.isFinite(item.order))
+        .map(([, item]) => item.order)
+      if (ordered.length) saved.order = Math.min(...ordered) - 1
+    }
     await table.put(saved.id, saved)
     return saved
   }
@@ -494,6 +575,9 @@ class QuickRefStore {
     const tagsRaw = payload.tags === undefined
       ? [...normalizeTags(target.tags), ...normalizeTags(source.tags)]
       : payload.tags
+    const imagesRaw = payload.images === undefined
+      ? [...normalizeImages(target.images), ...normalizeImages(source.images)]
+      : payload.images
     const targetSources = legacyTagSources(target)
     const sourceSources = legacyTagSources(source)
     const mergedSources = { ...sourceSources }
@@ -509,6 +593,7 @@ class QuickRefStore {
       tagSources: { ...mergedSources, ...(payload.tagSources && typeof payload.tagSources === 'object' ? payload.tagSources : {}) },
       sessionId: sessionIds[0] || '',
       sessionIds,
+      images: await resolveImageSources(imagesRaw),
     }, target)
     const targetBackup = structuredClone(target)
     const sourceBackup = structuredClone(source)
@@ -523,6 +608,23 @@ class QuickRefStore {
       } catch { /* 尽力回滚 */ }
       throw error
     }
+  }
+
+  /** 给现有记录追加或替换图片，不改动其他字段。 */
+  async attachImages(id, images, mode) {
+    if (typeof id !== 'string' || !id) throw new TypeError('quickref: entry id is required')
+    const domain = await this.ready
+    const table = domain.table(TABLE)
+    const existing = table.get(id)
+    if (!existing || existing.kind !== 'entry' || existing.deletedAt) {
+      throw new TypeError('quickref: entry not found')
+    }
+    const incoming = normalizeImages(await resolveImageSources(images))
+    if (!incoming.length) throw new TypeError('quickref: no valid images provided')
+    const merged = mode === 'replace'
+      ? incoming
+      : normalizeImages([...normalizeImages(existing.images), ...incoming])
+    return this.save({ ...existing, images: merged })
   }
 
   /** 现有标签词表与计数，供 AI 保存时优先复用。 */
@@ -763,6 +865,7 @@ function makeSaveTool(store) {
       date: { type: 'string', description: '日期,YYYY-MM-DD. Omit to default to today.' },
        tags: { type: 'array', items: { type: 'string' }, description: '按 quickref_get_rules 返回的当前自动打标签规则生成短标签（最多 10 个，单个不超过 32 字），优先复用 quickref_list_tags 中的已有标签；规则关闭时留空或省略。' },
       status: { type: 'string', enum: ['active', 'pending', 'expired', 'archived'], description: '可选。记录状态：active 生效（默认）、pending 待验证、expired 已失效、archived 已归档。只按对话中的事实填写，不要猜测。' },
+      images: { type: 'array', items: { type: 'string' }, description: '可选。截图/图片，支持 data:image/... base64 或 file:// 地址（file:// 会内嵌为 data URL）；保存后在速查面板中直接显示缩略图，最多 6 张。' },
     },
     required: ['name'],
   },
@@ -910,6 +1013,7 @@ function makeMergeTool(store) {
         rule: { type: 'string', description: '合并后的关键规则：最多三句，业务语言，只保留影响使用的限制' },
         reason: { type: 'string', description: '合并后的改动原因：一句话' },
         tags: { type: 'array', items: { type: 'string' }, description: '合并后的标签；省略时自动合并两条的标签并去重' },
+        images: { type: 'array', items: { type: 'string' }, description: '合并后的图片；省略时自动合并两条记录的图片' },
       },
     },
     output: {
@@ -1004,6 +1108,44 @@ function makeSetTagRulesTool(store) {
   }
 }
 
+/** 把用户提供的图片追加到已有速查记录，便于在面板中直接查看截图。 */
+function makeAttachImagesTool(store) {
+  return {
+    name: 'quickref_attach_images',
+    description: '用户要求把截图/图片加到某条已有功能速查记录时调用。images 支持 data:image/... base64 或 file:// 图片地址（file:// 会内嵌为 data URL 以便面板直接显示，单张不超过 3 MB），最多 6 张；默认追加到已有图片之后，mode=replace 时替换全部图片。只修改图片字段，不改名称、规则、原因与标签。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id', 'images'],
+      properties: {
+        id: { type: 'string', description: '目标速查记录 id（来自用户提供的记录数据）' },
+        images: { type: 'array', items: { type: 'string' }, description: '图片数组：data:image/...;base64,... 或 file:// 地址' },
+        mode: { type: 'string', enum: ['append', 'replace'], description: '追加（默认）或替换已有图片' },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'name', 'count', 'skipped'],
+        properties: { id: { type: 'string' }, name: { type: 'string' }, count: { type: 'number' }, skipped: { type: 'number' } },
+      },
+      render: (_args, value) => [{
+        type: 'text',
+        text: `已为「${value.name}」保存 ${value.count} 张图片，可在功能速查面板中直接查看。${value.skipped ? `有 ${value.skipped} 张超过 3 MB 或路径无法读取，未内嵌。` : ''}`,
+      }],
+    },
+    presentCall: (args) => ({ card: 'generic', title: 'Attach images to quick reference', kind: 'other', rawInput: args }),
+    async execute(args) {
+      const input = args && typeof args === 'object' ? args : {}
+      const saved = await store.attachImages(input.id, input.images, input.mode)
+      const count = (saved.images || []).length
+      const requested = Array.isArray(input.images) ? input.images.length : 0
+      return { id: saved.id, name: saved.name, count, skipped: Math.max(0, requested - count) }
+    },
+  }
+}
+
 export function apply(ctx) {
   const store = new QuickRefStore(ctx)
   ctx.provide(SERVICE_KEY, store)
@@ -1015,6 +1157,7 @@ export function apply(ctx) {
     ctx.tools.register(makePreferenceTool(store))
     ctx.tools.register(makeSetTagRulesTool(store))
     ctx.tools.register(makeMergeTool(store))
+    ctx.tools.register(makeAttachImagesTool(store))
   }
   ctx.effect(() => async () => {
     try {

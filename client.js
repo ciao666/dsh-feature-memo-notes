@@ -16,6 +16,87 @@ window.__ModuleLoader__.load({
       create: () => ({ parse: value => value }),
     }
 
+    const FILE_LINK_RE = /\[([^\]]+)\]\((file:\/\/[^\s)]+)\)|(file:\/\/[^\s，。；）)]+)/gi
+    let desktopFiles = null
+    let sidebarRight = null
+    let notifyOpen = null
+
+    /** 将 file:// URL 转成 Host 路径，供宿主本地文件打开接口使用。 */
+    function fileUrlToPath(href) {
+      try {
+        const parsed = new URL(href)
+        if (parsed.protocol !== 'file:') return ''
+        const pathname = decodeURIComponent(parsed.pathname)
+        if (parsed.host) return '\\\\' + parsed.host + pathname.replace(/\//g, '\\')
+        const local = pathname.replace(/^\//, '')
+        if (/^[A-Za-z]:/.test(local)) return local.replace(/\//g, '\\')
+        return '/' + pathname.replace(/^\/+/, '')
+      } catch {
+        return ''
+      }
+    }
+
+    /** 取路径所在目录，供 Web 端的文件页参数使用。 */
+    function parentDirectory(path) {
+      const trimmed = path.replace(/[\\/]+$/, '')
+      const slash = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'))
+      if (slash <= 0) return trimmed
+      if (slash === 2 && /^[A-Za-z]:$/.test(trimmed.slice(0, 2))) return trimmed.slice(0, 3)
+      return trimmed.slice(0, slash)
+    }
+
+    /** 将记录正文里的本地文件链接渲染为可点击外链，其他文本保持原样。 */
+    function renderLinkedText(value, t) {
+      const text = value == null ? '' : String(value)
+      if (!text) return '—'
+      const parts = []
+      let last = 0
+      FILE_LINK_RE.lastIndex = 0
+      let match
+      while ((match = FILE_LINK_RE.exec(text))) {
+        if (match.index > last) parts.push(text.slice(last, match.index))
+        const label = match[1] || match[3]
+        const href = match[2] || match[3]
+        parts.push(h('button', {
+          key: 'file-link-' + match.index,
+          type: 'button',
+          className: 'qref88432619-fileLink',
+          title: href,
+          onClick: (event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            const localPath = fileUrlToPath(href)
+            const reportError = (error, prefix) => {
+              if (typeof notifyOpen === 'function') {
+                notifyOpen({
+                  kind: 'error',
+                  text: (prefix || t('openFileError')) + (error && error.message ? '：' + error.message : ''),
+                })
+              }
+            }
+            if (!localPath) {
+              reportError(null, t('openFileUnsupported'))
+              return
+            }
+            Promise.resolve().then(() => {
+              if (desktopFiles && typeof desktopFiles.open === 'function') {
+                return Promise.resolve(desktopFiles.open({ path: localPath })).then(result => {
+                  if (result && result.ok === false) throw new Error(t('openFileDenied'))
+                })
+              }
+              if (sidebarRight && typeof sidebarRight.openTab === 'function') {
+                return sidebarRight.openTab('files', { params: { path: parentDirectory(localPath) } })
+              }
+              reportError(null, t('openFileUnsupported'))
+            }).catch(reportError)
+          },
+        }, label))
+        last = match.index + match[0].length
+      }
+      if (last < text.length) parts.push(text.slice(last))
+      return parts.length ? parts : text
+    }
+
     const DICTS = {
       zh: {
         panel: '功能速查',
@@ -114,10 +195,11 @@ window.__ModuleLoader__.load({
         ungrouped: '未分组',
         addToGroup: '所属分组',
         noGroup: '不分组',
-        dragHint: '按住每条左侧的 ⋮⋮ 拖动：拖到分组里可归类；拖到另一条记录上，交给 AI 拟定合并方案，可继续对话调整。',
-        dragTooltip: '按住拖动 · 归类 / 合并',
+        dragHint: '按住每条左侧的 ⋮⋮ 拖动：拖到同组条目的上半/下半部分可调整顺序；拖到分组里可归类；按住 Alt 拖到另一条记录上，交给 AI 拟定合并方案。',
+        dragTooltip: '按住拖动 · 排序 / 归类 / 合并',
         dropIntoGroup: '松开归入此分组',
         dropToMerge: '松开合并这两条',
+        dropToReorder: '松开调整顺序',
         dropToUngroup: '松开移出分组',
         mergeTitle: '合并两条记录',
         mergeIntro: '已把「{source}」拖到「{target}」上。确认后合并为一条，并删除被拖入的记录；两条记录的对话链接都会保留。',
@@ -140,6 +222,23 @@ window.__ModuleLoader__.load({
         importDone: '已导入 {n} 条记录与 {g} 个分组（跳过 {s} 条重复）',
         importError: '导入失败：文件格式不正确',
         copyError: '复制失败，请检查浏览器剪贴板权限',
+        openFileError: '打开本地文件失败',
+        openFileUnsupported: '当前环境不支持直接打开本地文件',
+        openFileDenied: '系统未能打开该路径',
+        images: '截图 / 图片',
+        embeddedImage: '内嵌截图',
+        imagesHint: '本地图片会压缩后保存在本机，点缩略图可放大；每条最多 6 张，file:// 图片单张不超过 3 MB',
+        addImages: '选择本地图片',
+        addImageUrl: '添加 file:// 图片地址',
+        imageUrlPlaceholder: 'file:///C:/path/to/image.png',
+        removeImage: '移除图片',
+        openImage: '点击查看大图',
+        closeImage: '关闭大图',
+        imageTooLarge: '图片过大或格式不支持，请选择小于 3 MB 的 png/jpg/gif/webp',
+        imageFileTooLarge: '部分图片超过 3 MB 或路径无法读取，未内嵌到记录中；本地选择的图片会自动压缩',
+        imageLimit: '每条记录最多添加 6 张图片',
+        imageInvalid: '仅支持 png/jpg/gif/webp 图片或 file:// 图片地址',
+        importImageError: '读取图片失败',
         tags: '标签',
         tagsPlaceholder: '用逗号分隔，如：并发, 配置, 山西',
         tagsRule: '1–3 个短词，优先复用已有标签',
@@ -147,6 +246,14 @@ window.__ModuleLoader__.load({
         sort: '排序',
         sortDate: '按日期',
         sortProject: '按项目',
+        sortName: '按名称',
+        sortStatus: '按状态',
+        sortTag: '按标签',
+        sortManual: '手动排序',
+        sortAsc: '升序',
+        sortDesc: '降序',
+        sortManualHint: '手动排序下，把条目拖到同组另一条的上半或下半部分即可调整顺序',
+        reordered: '顺序已保存',
         handoffTitle: '近期改动概览',
         recentChanges: '最近改动',
         remaining: '其余 {n} 条见完整速查',
@@ -340,10 +447,11 @@ window.__ModuleLoader__.load({
         ungrouped: 'Ungrouped',
         addToGroup: 'Group',
         noGroup: 'No group',
-        dragHint: 'Drag the ⋮⋮ handle: drop on a group to organize, or on another entry to let AI draft a merge you can refine in chat.',
-        dragTooltip: 'Hold to drag · organize / merge',
+        dragHint: 'Drag the ⋮⋮ handle: drop on the top or bottom half of an entry in the same group to reorder; drop on a group to organize, or hold Alt and drop on another entry to let AI draft a merge.',
+        dragTooltip: 'Hold to drag · reorder / organize / merge',
         dropIntoGroup: 'Drop to add to this group',
         dropToMerge: 'Drop to merge these two',
+        dropToReorder: 'Drop to reorder',
         dropToUngroup: 'Drop to move out of group',
         mergeTitle: 'Merge two entries',
         mergeIntro: 'Drag "{source}" onto "{target}". Confirming merges them into one entry, removes the dragged entry, and keeps both conversation links.',
@@ -366,6 +474,23 @@ window.__ModuleLoader__.load({
         importDone: 'Imported {n} entries and {g} groups ({s} duplicates skipped)',
         importError: 'Import failed: invalid file format',
         copyError: 'Copy failed; check clipboard permissions',
+        openFileError: 'Could not open the local file',
+        openFileUnsupported: 'Opening local files is not supported in this environment',
+        openFileDenied: 'the host refused to open this path',
+        images: 'Images / screenshots',
+        embeddedImage: 'Embedded screenshot',
+        imagesHint: 'Local images are compressed and stored locally; click a thumbnail to enlarge. Up to 6 per entry; file:// images up to 3 MB each.',
+        addImages: 'Choose local images',
+        addImageUrl: 'Add file:// image URL',
+        imageUrlPlaceholder: 'file:///C:/path/to/image.png',
+        removeImage: 'Remove image',
+        openImage: 'Click to enlarge',
+        closeImage: 'Close image',
+        imageTooLarge: 'Image too large or unsupported; choose a png/jpg/gif/webp under 3 MB',
+        imageFileTooLarge: 'Some images exceeded 3 MB or could not be read and were not embedded; local files are compressed automatically',
+        imageLimit: 'Up to 6 images per entry',
+        imageInvalid: 'Only png/jpg/gif/webp images or file:// image URLs are supported',
+        importImageError: 'Could not read the image',
         tags: 'Tags',
         tagsPlaceholder: 'Comma-separated, e.g. concurrency, config',
         tagsRule: '1–3 short words, reuse existing tags first',
@@ -373,6 +498,14 @@ window.__ModuleLoader__.load({
         sort: 'Sort',
         sortDate: 'By date',
         sortProject: 'By project',
+        sortName: 'By name',
+        sortStatus: 'By status',
+        sortTag: 'By tag',
+        sortManual: 'Manual order',
+        sortAsc: 'Ascending',
+        sortDesc: 'Descending',
+        sortManualHint: 'In manual order, drag an entry onto the top or bottom half of another entry in the same group',
+        reordered: 'Order saved',
         handoffTitle: 'Recent changes overview',
         recentChanges: 'Recent changes',
         remaining: '{n} more entries in the full quick reference',
@@ -650,6 +783,16 @@ window.__ModuleLoader__.load({
 .qref88432619-block { display: grid; grid-template-columns: 88px 1fr; gap: 10px; align-items: start; }
 .qref88432619-blockLabel { color: var(--dsw-alias-label-secondary); font-size: 11px; padding-top: 1px; }
 .qref88432619-blockValue { white-space: pre-wrap; word-break: break-word; }
+.qref88432619-fileLink { color: var(--dsw-alias-link, var(--dsw-alias-brand-primary)); text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
+.qref88432619-images { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.qref88432619-imageThumb { position: relative; display: inline-block; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; overflow: hidden; background: var(--dsw-alias-bg-base); }
+.qref88432619-imageThumb img { display: block; width: auto; max-width: 180px; height: 92px; object-fit: cover; cursor: zoom-in; }
+.qref88432619-imageRemove { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 13px; line-height: 20px; text-align: center; cursor: pointer; padding: 0; }
+.qref88432619-imageUrlRow { display: flex; gap: 6px; margin-top: 6px; }
+.qref88432619-imageUrlRow .qref88432619-input { flex: 1 1 auto; min-width: 0; }
+.qref88432619-lightbox { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 28px; background: rgba(0, 0, 0, 0.78); cursor: zoom-out; }
+.qref88432619-lightboxImg { max-width: 96vw; max-height: 92vh; object-fit: contain; border-radius: 6px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); }
+.qref88432619-lightboxClose { position: fixed; top: 16px; right: 20px; width: 34px; height: 34px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 20px; cursor: pointer; }
 .qref88432619-itemActions { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 10px; }
 .qref88432619-empty { padding: 36px 20px; text-align: center; color: var(--dsw-alias-label-secondary); }
 .qref88432619-confirm { display: flex; align-items: center; gap: 10px; }
@@ -692,6 +835,14 @@ window.__ModuleLoader__.load({
 .qref88432619-dropTarget.qref88432619-group .qref88432619-children, .qref88432619-dropTarget .qref88432619-groupEmpty { border-color: var(--dsw-alias-brand-primary); background-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent); }
 .qref88432619-dragging { opacity: 0.42; border-style: dashed !important; transform: scale(0.99); box-shadow: none; }
 .qref88432619-dropMerge .qref88432619-itemTitle { color: var(--dsw-alias-brand-primary); }
+.qref88432619-dropBefore, .qref88432619-dropAfter { position: relative; }
+.qref88432619-dropBefore::before, .qref88432619-dropAfter::after { content: ''; position: absolute; left: 8px; right: 8px; height: 3px; border-radius: 999px; background: var(--dsw-alias-link, var(--dsw-alias-brand-primary)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-link, var(--dsw-alias-brand-primary)) 22%, transparent); z-index: 5; }
+.qref88432619-dropBefore::before { top: -7px; }
+.qref88432619-dropAfter::after { bottom: -7px; }
+.qref88432619-sortRow { display: flex; align-items: center; gap: 6px; }
+.qref88432619-sortRow .qref88432619-select { flex: 1 1 auto; min-width: 0; }
+.qref88432619-sortDir { flex: 0 0 auto; min-width: 34px; padding: 0 8px; font-size: 12px; }
+.qref88432619-sortHint { grid-column: 1 / -1; color: var(--dsw-alias-label-secondary); font-size: 11px; margin: -4px 0 0; }
 .qref88432619-dropLabel { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: var(--dsw-alias-brand-primary); color: #fff; font-size: 11px; font-weight: 500; white-space: nowrap; }
 .qref88432619-dropLabel { animation: qref88432619-pop 0.16s ease-out; }
 @keyframes qref88432619-pop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
@@ -784,6 +935,30 @@ window.__ModuleLoader__.load({
 
     function statusOf(item) {
       return STATUS_KEYS.includes(item && item.status) ? item.status : 'active'
+    }
+
+    const SORT_KEYS = ['date', 'project', 'name', 'status', 'tag', 'manual']
+    const SORT_STATUS_RANK = { active: 0, pending: 1, expired: 2, archived: 3 }
+    const SORT_PREF_KEY = 'qref88432619.sort.v1'
+
+    function loadSortPref() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SORT_PREF_KEY) || '{}')
+        return {
+          by: SORT_KEYS.includes(saved.by) ? saved.by : 'date',
+          dir: saved.dir === 'asc' || saved.dir === 'desc' ? saved.dir : 'desc',
+        }
+      } catch {
+        return { by: 'date', dir: 'desc' }
+      }
+    }
+
+    function saveSortPref(by, dir) {
+      try { localStorage.setItem(SORT_PREF_KEY, JSON.stringify({ by, dir })) } catch { /* 忽略存储受限 */ }
+    }
+
+    function defaultSortDir(by) {
+      return by === 'date' ? 'desc' : 'asc'
     }
 
     function statusLabel(status, t) {
@@ -882,7 +1057,74 @@ window.__ModuleLoader__.load({
       if (meta.length) lines.push(meta.join(' · '))
       lines.push('', '**' + t('mdRule') + '**：' + (item.rule || '—'))
       if (item.reason) lines.push('', '**' + t('mdReason') + '**：' + item.reason)
+      const images = imagesOf(item)
+      if (images.length) {
+        lines.push('', '**' + t('images') + '**：')
+        for (const src of images) {
+          lines.push(src.startsWith('data:') ? '- ' + t('embeddedImage') : '![' + t('embeddedImage') + '](' + src + ')')
+        }
+      }
       return lines.join('\n')
+    }
+
+    const MAX_IMAGES = 6
+    const MAX_IMAGE_CHARS = 4_200_000
+
+    function imagesOf(item) {
+      return Array.isArray(item?.images) ? item.images.filter(src => typeof src === 'string' && src.trim()) : []
+    }
+
+    function validImageSource(src) {
+      return typeof src === 'string' && /^(data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+|file:\/\/[^\s]+)$/i.test(src.trim())
+        && src.trim().length <= MAX_IMAGE_CHARS
+    }
+
+    /** 把用户选择的本地图片压缩成 data URL 存进本机记录，不上传任何服务器。 */
+    function readImageFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file || !/^image\/(png|jpeg|jpg|gif|webp)$/i.test(file.type || '')) {
+          reject(new Error('imageInvalid'))
+          return
+        }
+        if (file.size > 3 * 1024 * 1024) {
+          reject(new Error('imageTooLarge'))
+          return
+        }
+        const reader = new FileReader()
+        reader.onerror = () => reject(new Error('importImageError'))
+        reader.onload = () => {
+          const raw = String(reader.result || '')
+          const mime = String(file.type || '').toLowerCase() === 'image/jpg' ? 'image/jpeg' : String(file.type || '').toLowerCase()
+          if (mime === 'image/gif' && raw.length <= MAX_IMAGE_CHARS) {
+            resolve(raw)
+            return
+          }
+          const img = new Image()
+          img.onerror = () => reject(new Error('importImageError'))
+          img.onload = () => {
+            const scale = Math.min(1, 1280 / Math.max(img.width || 1, img.height || 1))
+            const canvas = document.createElement('canvas')
+            canvas.width = Math.max(1, Math.round((img.width || 1) * scale))
+            canvas.height = Math.max(1, Math.round((img.height || 1) * scale))
+            const ctx = canvas.getContext('2d')
+            if (!ctx) { reject(new Error('importImageError')); return }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+            // 优先保留原格式与透明通道；只有超出体积上限时才降级到更小的格式。
+            const candidates = mime === 'image/png'
+              ? [['image/png', undefined], ['image/webp', 0.82], ['image/jpeg', 0.82]]
+              : mime === 'image/webp'
+                ? [['image/webp', 0.82], ['image/png', undefined]]
+                : [['image/jpeg', 0.82]]
+            for (const [target, quality] of candidates) {
+              const out = quality === undefined ? canvas.toDataURL(target) : canvas.toDataURL(target, quality)
+              if (validImageSource(out)) { resolve(out); return }
+            }
+            reject(new Error('imageTooLarge'))
+          }
+          img.src = raw
+        }
+        reader.readAsDataURL(file)
+      })
     }
 
     function formatHandoff(items, t, groupName) {
@@ -930,6 +1172,10 @@ window.__ModuleLoader__.load({
       const [items, setItems] = useState([])
       const [loading, setLoading] = useState(true)
       const [notice, setNotice] = useState(null)
+      useEffect(() => {
+        notifyOpen = setNotice
+        return () => { notifyOpen = null }
+      }, [])
       const [keyword, setKeyword] = useState('')
       const [keywordInput, setKeywordInput] = useState('')
       const [project, setProject] = useState('')
@@ -957,7 +1203,9 @@ window.__ModuleLoader__.load({
       const [tagMode, setTagMode] = useState('AND')
       const [showAllTags, setShowAllTags] = useState(false)
       const [tagFocus, setTagFocus] = useState(false)
-      const [sortBy, setSortBy] = useState('date')
+      const [sortPref] = useState(loadSortPref)
+      const [sortBy, setSortBy] = useState(sortPref.by)
+      const [sortDir, setSortDir] = useState(sortPref.dir)
       const [selectMode, setSelectMode] = useState(false)
       const [selectedIds, setSelectedIds] = useState(() => new Set())
       const [bulkTagInput, setBulkTagInput] = useState('')
@@ -981,11 +1229,22 @@ window.__ModuleLoader__.load({
       const ghostRef = useRef(null)
       const flashTimerRef = useRef(null)
       const fileInputRef = useRef(null)
+      const imageInputRef = useRef(null)
+      const [imageUrlDraft, setImageUrlDraft] = useState('')
+      const [lightbox, setLightbox] = useState(null)
 
       useEffect(() => () => {
         if (dragRef.current?.cleanup) dragRef.current.cleanup()
         if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
       }, [])
+
+      useEffect(() => { saveSortPref(sortBy, sortDir) }, [sortBy, sortDir])
+      useEffect(() => {
+        if (!lightbox) return
+        const onKey = event => { if (event.key === 'Escape') setLightbox(null) }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [lightbox])
 
       const flash = (id) => {
         setFlashId(id)
@@ -1134,11 +1393,34 @@ window.__ModuleLoader__.load({
           }
           return true
         })
-        if (sortBy === 'project') {
-          return result.sort((a, b) => (a.project || '').localeCompare(b.project || '') || a.name.localeCompare(b.name))
+        if (sortBy === 'manual') {
+          return result.sort((a, b) => {
+            const ao = Number.isFinite(a.order) ? a.order : Number.MAX_SAFE_INTEGER
+            const bo = Number.isFinite(b.order) ? b.order : Number.MAX_SAFE_INTEGER
+            if (ao !== bo) return ao - bo
+            return String(b.date || '').localeCompare(String(a.date || ''))
+              || String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+              || a.name.localeCompare(b.name)
+          })
         }
-        return result
-      }, [entries, groups, keyword, project, includedTags, excludedTags, tagMode, fromDate, toDate, sortBy, statusFilter])
+        const factor = sortDir === 'desc' ? -1 : 1
+        return result.sort((a, b) => {
+          let cmp = 0
+          if (sortBy === 'date') {
+            cmp = String(a.date || '').localeCompare(String(b.date || ''))
+              || String(a.updatedAt || '').localeCompare(String(b.updatedAt || ''))
+          } else if (sortBy === 'project') {
+            cmp = (a.project || '').localeCompare(b.project || '')
+          } else if (sortBy === 'name') {
+            cmp = (a.name || '').localeCompare(b.name || '')
+          } else if (sortBy === 'status') {
+            cmp = (SORT_STATUS_RANK[statusOf(a)] ?? 0) - (SORT_STATUS_RANK[statusOf(b)] ?? 0)
+          } else if (sortBy === 'tag') {
+            cmp = ((a.tags || [])[0] || '').localeCompare((b.tags || [])[0] || '')
+          }
+          return cmp * factor || a.name.localeCompare(b.name)
+        })
+      }, [entries, groups, keyword, project, includedTags, excludedTags, tagMode, fromDate, toDate, sortBy, sortDir, statusFilter])
 
       const activeFilter = Boolean(keyword.trim() || project || includedTags.length || excludedTags.length || fromDate || toDate || statusFilter !== 'all')
 
@@ -1188,6 +1470,54 @@ window.__ModuleLoader__.load({
 
       const updateDraft = (key, value) => setDraft(current => ({ ...current, [key]: value }))
 
+      const addImages = (list) => {
+        if (!draft) return
+        const existing = imagesOf(draft)
+        if (existing.length >= MAX_IMAGES) {
+          setNotice({ kind: 'error', text: t('imageLimit') })
+          return
+        }
+        const next = [...existing]
+        for (const src of list) {
+          if (validImageSource(src) && !next.includes(src) && next.length < MAX_IMAGES) next.push(src)
+        }
+        updateDraft('images', next)
+      }
+
+      const pickImages = async (event) => {
+        const files = Array.from(event.target.files || [])
+        event.target.value = ''
+        if (!files.length || !draft) return
+        const results = []
+        for (const file of files) {
+          if (imagesOf(draft).length + results.length >= MAX_IMAGES) {
+            setNotice({ kind: 'error', text: t('imageLimit') })
+            break
+          }
+          try {
+            results.push(await readImageFile(file))
+          } catch (error) {
+            const key = error && error.message
+            setNotice({ kind: 'error', text: t(key === 'imageInvalid' || key === 'imageTooLarge' ? key : 'importImageError') })
+          }
+        }
+        if (results.length) addImages(results)
+      }
+
+      const addImageUrl = () => {
+        const src = imageUrlDraft.trim()
+        if (!validImageSource(src)) {
+          setNotice({ kind: 'error', text: t('imageInvalid') })
+          return
+        }
+        addImages([src])
+        setImageUrlDraft('')
+      }
+
+      const removeDraftImage = (src) => {
+        setDraft(current => current ? { ...current, images: imagesOf(current).filter(item => item !== src) } : current)
+      }
+
       const submit = (event) => {
         event.preventDefault()
         if (!draft.name.trim()) {
@@ -1205,10 +1535,15 @@ window.__ModuleLoader__.load({
           tags: draft.tags || '',
           parentId: draft.parentId || '',
           status: STATUS_KEYS.includes(draft.status) ? draft.status : 'active',
+          images: imagesOf(draft),
         }).then(result => {
           if (!result || !result.ok) throw new Error(t('saveError'))
+          const submittedImages = imagesOf(draft).length
+          const savedImages = imagesOf(result.value).length
           setDraft(null)
-          setNotice({ kind: 'ok', text: t('saved') })
+          setNotice(savedImages < submittedImages
+            ? { kind: 'error', text: t('imageFileTooLarge') }
+            : { kind: 'ok', text: t('saved') })
           return load()
         }).catch(error => {
           setNotice({ kind: 'error', text: error && error.message ? error.message : t('saveError') })
@@ -1313,6 +1648,7 @@ window.__ModuleLoader__.load({
         setTagMode('AND')
         setShowAllTags(false)
         setSortBy('date')
+        setSortDir('desc')
         setFromDate('')
         setToDate('')
         setStatusFilter('all')
@@ -1597,6 +1933,27 @@ window.__ModuleLoader__.load({
       }
 
       /** 鼠标拖拽：兼容 Electron 窗口消息输入，不依赖原生 HTML5 Drag and Drop。 */
+      const reorderEntry = (sourceId, targetId, placeBefore) => {
+        const source = entries.find(entry => entry.id === sourceId)
+        const base = entries.filter(entry => entry.id !== sourceId)
+        const index = base.findIndex(entry => entry.id === targetId)
+        if (!source || index < 0) return
+        base.splice(placeBefore ? index : index + 1, 0, source)
+        setBusy(true)
+        Promise.resolve().then(async () => {
+          for (let i = 0; i < base.length; i += 1) {
+            const result = await api.save({ ...base[i], order: i })
+            if (!result || !result.ok) throw new Error(t('saveError'))
+          }
+          setSortBy('manual')
+          setSortDir('asc')
+          setNotice({ kind: 'ok', text: t('reordered') })
+          return load()
+        }).catch(error => {
+          setNotice({ kind: 'error', text: error && error.message ? error.message : t('saveError') })
+        }).finally(() => { setBusy(false) })
+      }
+
       const startDrag = (event, item) => {
         if (event.button !== 0) return
         event.preventDefault()
@@ -1604,7 +1961,7 @@ window.__ModuleLoader__.load({
         try { event.currentTarget.focus({ preventScroll: true }) } catch { try { event.currentTarget.focus() } catch { /* 忽略 */ } }
         const startX = event.clientX
         const startY = event.clientY
-        const state = { id: item.id, active: false, target: null, cleanup: null }
+        const state = { id: item.id, active: false, target: null, altKey: false, cleanup: null }
         dragRef.current = state
         setArmedId(item.id)
 
@@ -1613,13 +1970,20 @@ window.__ModuleLoader__.load({
           state.target = next
           setDropTarget(next)
         }
-        const resolveTarget = (x, y) => {
+        const resolveTarget = (x, y, altKey) => {
           const el = document.elementFromPoint(x, y)
           if (!el) return null
           const entryEl = el.closest('[data-qref-entry]')
           if (entryEl) {
             const id = entryEl.getAttribute('data-qref-entry')
-            return id && id !== item.id ? 'entry:' + id : null
+            if (!id || id === item.id) return null
+            const targetItem = entries.find(entry => entry.id === id)
+            if (targetItem && targetItem.parentId === item.parentId && !altKey) {
+              const rect = entryEl.getBoundingClientRect()
+              const ratio = (y - rect.top) / Math.max(rect.height, 1)
+              return (ratio < 0.5 ? 'before:' : 'after:') + id
+            }
+            return 'entry:' + id
           }
           const groupEl = el.closest('[data-qref-group]')
           if (groupEl) return 'group:' + groupEl.getAttribute('data-qref-group')
@@ -1648,14 +2012,18 @@ window.__ModuleLoader__.load({
           if (ghostRef.current) {
             ghostRef.current.style.transform = 'translate3d(' + (moveEvent.clientX + 14) + 'px, ' + (moveEvent.clientY + 14) + 'px, 0) rotate(-2deg)'
           }
-          setTarget(resolveTarget(moveEvent.clientX, moveEvent.clientY))
+          state.altKey = Boolean(moveEvent.altKey)
+          setTarget(resolveTarget(moveEvent.clientX, moveEvent.clientY, state.altKey))
         }
         const onUp = async () => {
           const target = state.target
           const active = state.active
           cleanup()
           if (!active || !target) return
-          if (target.startsWith('entry:')) {
+          if (target.startsWith('before:') || target.startsWith('after:')) {
+            const placeBefore = target.startsWith('before:')
+            reorderEntry(item.id, target.slice(placeBefore ? 'before:'.length : 'after:'.length), placeBefore)
+          } else if (target.startsWith('entry:')) {
             const targetId = target.slice('entry:'.length)
             const targetItem = entries.find(entry => entry.id === targetId)
             if (targetItem) {
@@ -1748,6 +2116,8 @@ window.__ModuleLoader__.load({
         const expanded = expandedIds.has(item.id)
         const bodyId = 'qref88432619-body-' + item.id
         const isDropMerge = dropTarget === 'entry:' + item.id && drag && drag.id !== item.id
+        const isDropBefore = dropTarget === 'before:' + item.id && drag && drag.id !== item.id
+        const isDropAfter = dropTarget === 'after:' + item.id && drag && drag.id !== item.id
         const sessions = sessionIdsOf(item)
         const isSelected = selectedIds.has(item.id)
         const onboard = tourSteps[tourStep]?.key === 'drag' && !loading && filtered[0]?.id === item.id
@@ -1764,7 +2134,9 @@ window.__ModuleLoader__.load({
             + (flashId === item.id ? ' qref88432619-flash' : '')
             + (armedId === item.id ? ' qref88432619-armed' : '')
             + (drag && drag.id === item.id ? ' qref88432619-dragging' : '')
-            + (isDropMerge ? ' qref88432619-dropTarget qref88432619-dropMerge' : ''),
+            + (isDropMerge ? ' qref88432619-dropTarget qref88432619-dropMerge' : '')
+            + (isDropBefore ? ' qref88432619-dropBefore' : '')
+            + (isDropAfter ? ' qref88432619-dropAfter' : ''),
         },
         h('div', { className: 'qref88432619-itemHead' },
           selectMode && h('input', {
@@ -1791,6 +2163,7 @@ window.__ModuleLoader__.load({
           },
           h('span', { className: 'qref88432619-itemTitle', title: item.name }, item.name),
           isDropMerge && h('span', { className: 'qref88432619-dropLabel' }, '＋ ' + t('dropToMerge')),
+          (isDropBefore || isDropAfter) && h('span', { className: 'qref88432619-dropLabel' }, '↕ ' + t('dropToReorder')),
           h('span', { className: 'qref88432619-meta' },
             h('span', {
               className: 'qref88432619-statusBadge qref88432619-statusBadge' + st.charAt(0).toUpperCase() + st.slice(1),
@@ -1814,10 +2187,21 @@ window.__ModuleLoader__.load({
         h('div', { id: bodyId, className: 'qref88432619-body' },
           h('div', { className: 'qref88432619-block' },
             h('div', { className: 'qref88432619-blockLabel' }, t('rule')),
-            h('div', { className: 'qref88432619-blockValue' + (expanded ? '' : ' qref88432619-clamp1') }, item.rule || '—')),
+            h('div', { className: 'qref88432619-blockValue' + (expanded ? '' : ' qref88432619-clamp1') }, renderLinkedText(item.rule, t))),
           expanded && h('div', { className: 'qref88432619-block' },
             h('div', { className: 'qref88432619-blockLabel' }, t('reason')),
-            h('div', { className: 'qref88432619-blockValue' }, item.reason || '—')),
+            h('div', { className: 'qref88432619-blockValue' }, renderLinkedText(item.reason, t))),
+          imagesOf(item).length > 0 && h('div', { className: 'qref88432619-block' },
+            h('div', { className: 'qref88432619-blockLabel' }, t('images')),
+            h('div', { className: 'qref88432619-blockValue' },
+              h('div', { className: 'qref88432619-images' },
+                imagesOf(item).map((src, index) => h('div', {
+                  key: src.slice(0, 64) + '-' + index,
+                  className: 'qref88432619-imageThumb',
+                }, h('img', {
+                  src, alt: item.name + ' ' + (index + 1), title: t('openImage'),
+                  onClick: () => setLightbox({ src, alt: item.name }),
+                })))))),
           expanded && h('div', { className: 'qref88432619-statusRow' },
             h('span', { className: 'qref88432619-statusRowLabel' }, t('statusQuickLabel')),
             STATUS_KEYS.filter(status => status !== st).map(status => h('button', {
@@ -2015,6 +2399,44 @@ window.__ModuleLoader__.load({
                   onChange: e => updateDraft('reason', e.target.value),
                   placeholder: t('reason'),
                 })),
+              h('div', { className: 'qref88432619-field qref88432619-wide' },
+                h('label', { className: 'qref88432619-label' }, t('images')),
+                h('div', { className: 'qref88432619-inlineHint' }, t('imagesHint')),
+                imagesOf(draft).length > 0 && h('div', { className: 'qref88432619-images' },
+                  imagesOf(draft).map((src, index) => h('div', {
+                    key: src.slice(0, 64) + '-' + index,
+                    className: 'qref88432619-imageThumb',
+                  },
+                  h('img', {
+                    src, alt: t('openImage'), title: t('openImage'),
+                    onClick: () => setLightbox({ src, alt: draft.name }),
+                  }),
+                  h('button', {
+                    type: 'button', className: 'qref88432619-imageRemove',
+                    title: t('removeImage'), 'aria-label': t('removeImage'),
+                    onClick: () => removeDraftImage(src),
+                  }, '×')))),
+                h('div', { className: 'qref88432619-imageUrlRow' },
+                  h('button', {
+                    type: 'button', className: 'qref88432619-btn',
+                    disabled: busy || imagesOf(draft).length >= MAX_IMAGES,
+                    onClick: () => imageInputRef.current && imageInputRef.current.click(),
+                  }, t('addImages')),
+                  h('input', {
+                    className: 'qref88432619-input', value: imageUrlDraft,
+                    onChange: e => setImageUrlDraft(e.target.value),
+                    placeholder: t('imageUrlPlaceholder'),
+                  }),
+                  h('button', {
+                    type: 'button', className: 'qref88432619-btn',
+                    disabled: busy || imagesOf(draft).length >= MAX_IMAGES,
+                    onClick: addImageUrl,
+                  }, t('addImageUrl'))),
+                h('input', {
+                  ref: imageInputRef, type: 'file',
+                  accept: 'image/png,image/jpeg,image/gif,image/webp', multiple: true,
+                  style: { display: 'none' }, onChange: pickImages,
+                })),
               h('div', { className: 'qref88432619-field' },
                 h('label', { className: 'qref88432619-label' }, t('date')),
                 h('input', {
@@ -2080,12 +2502,24 @@ window.__ModuleLoader__.load({
               h('input', { type: 'date', className: 'qref88432619-input', value: toDate, onChange: e => setToDate(e.target.value) })),
             h('div', { className: 'qref88432619-field' },
               h('label', { className: 'qref88432619-label' }, t('sort')),
-              renderSelect({
-                className: 'qref88432619-select', value: sortBy,
-                onChange: e => setSortBy(e.target.value),
-              },
-              h('option', { value: 'date' }, t('sortDate')),
-              h('option', { value: 'project' }, t('sortProject')))),
+              h('div', { className: 'qref88432619-sortRow' },
+                renderSelect({
+                  className: 'qref88432619-select', value: sortBy,
+                  onChange: e => {
+                    const by = e.target.value
+                    setSortBy(by)
+                    setSortDir(defaultSortDir(by))
+                  },
+                },
+                SORT_KEYS.map(key => h('option', { key, value: key }, t('sort' + key.charAt(0).toUpperCase() + key.slice(1))))),
+                sortBy !== 'manual' && h('button', {
+                  type: 'button',
+                  className: 'qref88432619-btn qref88432619-sortDir',
+                  title: sortDir === 'asc' ? t('sortDesc') : t('sortAsc'),
+                  'aria-label': sortDir === 'asc' ? t('sortDesc') : t('sortAsc'),
+                  onClick: () => setSortDir(current => current === 'asc' ? 'desc' : 'asc'),
+                }, sortDir === 'asc' ? '↑' : '↓'))),
+            sortBy === 'manual' && h('p', { className: 'qref88432619-sortHint' }, t('sortManualHint')),
             h('button', { type: 'button', className: 'qref88432619-btn', onClick: resetFilters }, t('resetFilters'))),
           h('div', { className: 'qref88432619-sticky' },
             h('div', { className: 'qref88432619-statusBar' },
@@ -2489,6 +2923,20 @@ window.__ModuleLoader__.load({
           h('span', { className: 'qref88432619-ghostGrip' }, h(GripIcon)),
           h('span', { className: 'qref88432619-ghostTitle' }, drag.name),
           drag.project && h('span', { className: 'qref88432619-ghostTag' }, drag.project)),
+          lightbox && h('div', {
+            className: 'qref88432619-lightbox',
+            title: t('closeImage'),
+            onClick: () => setLightbox(null),
+          },
+          h('button', {
+            type: 'button', className: 'qref88432619-lightboxClose',
+            title: t('closeImage'), 'aria-label': t('closeImage'),
+            onClick: () => setLightbox(null),
+          }, '×'),
+          h('img', {
+            className: 'qref88432619-lightboxImg', src: lightbox.src,
+            alt: lightbox.alt || '', onClick: event => event.stopPropagation(),
+          })),
           renderTour())
     }
 
@@ -2603,6 +3051,22 @@ window.__ModuleLoader__.load({
           const disposers = Object.keys(DICTS).map(locale => ctx.locale.register(NS, locale, DICTS[locale]))
           return () => { for (const dispose of disposers) dispose() }
         }, 'quickref: dictionaries')
+
+        ctx.inject(['remote', 'remote:desktopFiles'], (scope) => {
+          const face = scope.remote.desktopFiles
+          desktopFiles = face
+          scope.effect(() => () => {
+            if (desktopFiles === face) desktopFiles = null
+          }, 'quickref: desktopFiles release')
+        })
+        ctx.inject(['sidebarRight'], (scope) => {
+          const face = scope.sidebarRight
+          sidebarRight = face
+          scope.effect(() => () => {
+            if (sidebarRight === face) sidebarRight = null
+          }, 'quickref: sidebarRight release')
+        })
+        ctx.effect(() => () => { notifyOpen = null }, 'quickref: file link notice')
 
         const layout = ctx.get('layout')
 

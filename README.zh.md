@@ -67,12 +67,13 @@ dsh plugin --profile web add file:C:/path/to/dsh-feature-memo-notes
 - **批量管理**：打开 **批量管理** 后显示勾选框，可批量添加/移除标签、移动到分组、批量设置状态。多条写入失败时一起回滚。
 - **标签管理**：**管理标签** 列出所有标签及使用次数；可原地重命名（改成已有标签等于合并同义标签）或从所有记录中删除该标签（二次确认，不删除记录本身）。
 - **分享**：复制单条摘要、复制当前筛选结果的全部 Markdown，或复制「近期概览」（最多 5 条、每条一行）。Markdown 中包含每条记录的状态。
+- **截图直接可见**：编辑记录时可添加本地图片（自动压缩后存进本机，最多 6 张）或 `file://` 图片地址；卡片中直接显示缩略图，点击放大查看，也可让 AI 通过 `quickref_attach_images` 把截图加到已有记录。
 - **备份**：导出/导入 JSON 备份，包含分组、条目、总结偏好和自动打标签规则；导入时跳过重复项。
 - **首次引导**：首次打开有四步漫游引导（标签筛选、AI 一键存为记忆、拖拽与合并、批量/复制/备份/规则），可从 **新手引导** 重放；完成状态保存在本地存储域。
 
 ## 注册给 Agent 的工具
 
-`quickref_save`、`quickref_find_similar`、`quickref_list_tags`、`quickref_get_rules`、`quickref_set_preference`、`quickref_set_tag_rules`、`quickref_merge_entries`。
+`quickref_save`、`quickref_find_similar`、`quickref_list_tags`、`quickref_get_rules`、`quickref_set_preference`、`quickref_set_tag_rules`、`quickref_merge_entries`、`quickref_attach_images`。
 
 ## 隐私与边界
 

@@ -67,12 +67,13 @@ Requires DSH `^0.3.0-rc.5 || ^0.4.0-rc.1` (tested on `0.3.0-rc.5` and `0.4.0-rc.
 - **Batch edit**: toggle **批量管理 / Batch edit** to show checkboxes; add or remove tags, move to a group, or set the status of selected entries. Multi-record writes roll back together on failure.
 - **Tag management**: **管理标签 / Manage tags** lists every tag with its count; rename inline (renaming to an existing tag merges synonyms) or delete a tag from all entries (two-step confirm; entries are never deleted).
 - **Share**: copy a single summary, all filtered entries as Markdown, or a short recent-overview digest (top five entries, one line each). Markdown includes each entry's status.
+- **Visible screenshots**: attach local images (compressed and stored locally, up to 6 per entry) or `file://` image URLs in the edit form; thumbnails render directly on the card and open full-size on click. Agents can also call `quickref_attach_images` to add screenshots to an existing entry.
 - **Back up**: export/import JSON backups including groups, entries, summary preferences and auto-tagging rules; duplicates are skipped on import.
 - **First-run spotlight tour**: a four-step guided walkthrough on first open — tag filtering, one-click capture (Memo / Save as memo), drag & AI merge, and batch/backup/rules — replayable from **新手引导 / Guided tour**. Completion state is persisted in the local storage domain.
 
 ## Tools registered for the agent
 
-`quickref_save`, `quickref_find_similar`, `quickref_list_tags`, `quickref_get_rules`, `quickref_set_preference`, `quickref_set_tag_rules`, `quickref_merge_entries`.
+`quickref_save`, `quickref_find_similar`, `quickref_list_tags`, `quickref_get_rules`, `quickref_set_preference`, `quickref_set_tag_rules`, `quickref_merge_entries`, `quickref_attach_images`.
 
 ## Privacy and limitations
 
