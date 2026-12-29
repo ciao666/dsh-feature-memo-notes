@@ -3085,6 +3085,29 @@ window.__ModuleLoader__.load({
       }, t('captureBtn')))
     }
 
+    /** 面板级错误边界：渲染异常时在面板内显示错误信息，避免整个页面空白。 */
+    class QuickRefErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props)
+        this.state = { error: null }
+      }
+      static getDerivedStateFromError(error) {
+        return { error }
+      }
+      componentDidCatch(error, info) {
+        try { console.error('quickref panel render error', error, info) } catch { /* 忽略 */ }
+        try { window.__qrefLastError = String(error && (error.stack || error.message) || error) } catch { /* 忽略 */ }
+      }
+      render() {
+        if (this.state.error) {
+          const detail = String(this.state.error && (this.state.error.stack || this.state.error.message) || this.state.error)
+          return h('div', { className: 'qref88432619-root', style: { padding: '16px', color: '#c00', whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '12px' } },
+            '功能速查面板出错：' + detail)
+        }
+        return this.props.children
+      }
+    }
+
     return {
       inject: ['slots', 'locale', 'layout', 'remote'],
       async apply(ctx) {
@@ -3303,7 +3326,7 @@ window.__ModuleLoader__.load({
           key: PANEL_ID,
           locale: NS,
         }, function QuickRefPanel() {
-          return h(QuickRefPage, { api, t, sessions, sessionRef })
+          return h(QuickRefErrorBoundary, null, h(QuickRefPage, { api, t, sessions, sessionRef }))
         }))
       },
     }
