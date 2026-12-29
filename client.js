@@ -2161,6 +2161,7 @@ window.__ModuleLoader__.load({
         const isSelected = selectedIds.has(item.id)
         const onboard = tourSteps[tourStep]?.key === 'drag' && !loading && filtered[0]?.id === item.id
         const st = statusOf(item)
+        const stale = isStale(item)
         const review = isReviewItem(item)
         return h('article', {
           key: item.id,
