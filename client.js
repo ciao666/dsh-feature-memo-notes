@@ -644,9 +644,9 @@ window.__ModuleLoader__.load({
     ]
 
     const CSS = `
-.qref88432619-root { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 16px 24px 40px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.55; }
+.qref88432619-root { box-sizing: border-box; width: 100%; max-width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; padding: 16px 24px 40px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.55; }
 .qref88432619-root *, .qref88432619-root *::before, .qref88432619-root *::after { box-sizing: border-box; }
-.qref88432619-inner { max-width: 960px; margin: 0 auto; }
+.qref88432619-inner { width: 100%; min-width: 0; max-width: 960px; margin: 0 auto; }
 .qref88432619-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .qref88432619-title { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; flex: 0 0 auto; }
 .qref88432619-subtitle { margin: 6px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; }
@@ -668,7 +668,7 @@ window.__ModuleLoader__.load({
 .qref88432619-btn:disabled { opacity: 0.45; cursor: default; }
 .qref88432619-primary { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
 .qref88432619-danger { border-color: var(--dsw-alias-state-error-primary); color: var(--dsw-alias-state-error-primary); }
-.qref88432619-card { background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; padding: 10px 14px; transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, transform 0.16s ease; }
+.qref88432619-card { min-width: 0; max-width: 100%; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; padding: 10px 14px; transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, transform 0.16s ease; }
 .qref88432619-card:hover { border-color: var(--dsw-alias-border-l2); }
 .qref88432619-filters { display: grid; grid-template-columns: 1.1fr 0.9fr 0.9fr 0.9fr auto; gap: 10px; align-items: end; margin-bottom: 10px; }
 .qref88432619-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -737,10 +737,10 @@ window.__ModuleLoader__.load({
 .qref88432619-list { gap: 6px; }
 .qref88432619-item { display: flex; flex-direction: column; gap: 6px; }
 .qref88432619-item:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05); }
-.qref88432619-itemHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.qref88432619-toggle { width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.qref88432619-itemHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.qref88432619-toggle { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; width: auto; min-width: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .qref88432619-itemHead { flex-wrap: nowrap; }
-.qref88432619-drag { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 28px; flex: 0 0 auto; border: 1px solid transparent; border-radius: 7px; color: var(--dsw-alias-label-secondary); cursor: grab; user-select: none; animation: qref88432619-gripBreathe 3.4s ease-in-out infinite; transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease; }
+.qref88432619-drag { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 28px; flex: 0 0 auto; border: 1px solid transparent; border-radius: 7px; color: var(--dsw-alias-label-secondary); cursor: grab; user-select: none; touch-action: none; animation: qref88432619-gripBreathe 3.4s ease-in-out infinite; transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease; }
 .qref88432619-drag { font: inherit; padding: 0; background: transparent; }
 .qref88432619-keyboardTarget { border-color: var(--dsw-alias-brand-primary) !important; box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary); }
 .qref88432619-kbBar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); font-size: 12px; }
@@ -764,9 +764,9 @@ window.__ModuleLoader__.load({
 .qref88432619-toggle:hover .qref88432619-itemTitle { color: var(--dsw-alias-brand-primary); }
 .qref88432619-toggle:hover .qref88432619-chevron { color: var(--dsw-alias-label-primary); }
 .qref88432619-itemTitle { margin: 0; font-size: 14px; font-weight: 600; min-width: 0; }
-.qref88432619-toggle .qref88432619-itemTitle { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qref88432619-toggle .qref88432619-itemTitle { flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qref88432619-expanded .qref88432619-itemTitle { white-space: normal; overflow: visible; }
-.qref88432619-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; color: var(--dsw-alias-label-secondary); font-size: 11px; }
+.qref88432619-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 1 auto; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 11px; }
 .qref88432619-chevron { display: block; width: 14px; height: 14px; flex: 0 0 auto; color: var(--dsw-alias-label-secondary); transition: transform 0.15s ease; }
 .qref88432619-expanded .qref88432619-chevron { transform: rotate(90deg); }
 .qref88432619-body { display: flex; flex-direction: column; gap: 10px; }
@@ -782,7 +782,7 @@ window.__ModuleLoader__.load({
 .qref88432619-trashMeta { font-size: 11px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qref88432619-block { display: grid; grid-template-columns: 88px 1fr; gap: 10px; align-items: start; }
 .qref88432619-blockLabel { color: var(--dsw-alias-label-secondary); font-size: 11px; padding-top: 1px; }
-.qref88432619-blockValue { white-space: pre-wrap; word-break: break-word; }
+.qref88432619-blockValue { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
 .qref88432619-fileLink { color: var(--dsw-alias-link, var(--dsw-alias-brand-primary)); text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
 .qref88432619-images { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .qref88432619-imageThumb { position: relative; display: inline-block; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; overflow: hidden; background: var(--dsw-alias-bg-base); }
@@ -878,10 +878,31 @@ window.__ModuleLoader__.load({
 .qref88432619-notice { display: flex; align-items: center; gap: 8px; }
 .qref88432619-noticeOk { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-2)); }
 @media (max-width: 760px) {
+  .qref88432619-root { padding: 12px 12px 32px; }
+  .qref88432619-list, .qref88432619-group, .qref88432619-children, .qref88432619-form, .qref88432619-modal { min-width: 0; max-width: 100%; }
   .qref88432619-filters { grid-template-columns: 1fr 1fr; }
   .qref88432619-formGrid { grid-template-columns: 1fr; }
   .qref88432619-block { grid-template-columns: 1fr; gap: 2px; }
   .qref88432619-children { margin-left: 6px; padding-left: 8px; }
+  .qref88432619-toggle { flex-wrap: wrap; row-gap: 6px; }
+  .qref88432619-toggle .qref88432619-itemTitle { flex: 1 1 100%; white-space: normal; overflow: visible; text-overflow: clip; }
+  .qref88432619-meta { flex: 1 1 100%; }
+  .qref88432619-itemActions, .qref88432619-statusRow, .qref88432619-confirm, .qref88432619-imageUrlRow, .qref88432619-headActions { flex-wrap: wrap; }
+  .qref88432619-itemActions { justify-content: flex-start; }
+  .qref88432619-rulesPrefRow { grid-template-columns: 1fr; }
+  .qref88432619-compare { grid-template-columns: 1fr; }
+  .qref88432619-moreMenu { max-width: calc(100vw - 32px); }
+  .qref88432619-tourPop { width: min(300px, calc(100vw - 24px)); }
+  .qref88432619-headSearch { flex: 1 1 100%; min-width: 0; }
+  .qref88432619-bulkInput { max-width: 100%; }
+  .qref88432619-imageThumb img { max-width: 100%; }
+  .qref88432619-drag { width: 32px; height: 36px; }
+}
+@media (max-width: 480px) {
+  .qref88432619-filters { grid-template-columns: 1fr; }
+  .qref88432619-card { padding: 10px; }
+  .qref88432619-itemHead { gap: 6px; }
+  .qref88432619-meta { gap: 6px; }
 }
 `
 
@@ -1932,7 +1953,7 @@ window.__ModuleLoader__.load({
         }).finally(() => { setBusy(false) })
       }
 
-      /** 鼠标拖拽：兼容 Electron 窗口消息输入，不依赖原生 HTML5 Drag and Drop。 */
+      /** 拖拽：兼容鼠标（含 Electron 窗口消息）与触屏，不依赖原生 HTML5 Drag and Drop。 */
       const reorderEntry = (sourceId, targetId, placeBefore) => {
         const source = entries.find(entry => entry.id === sourceId)
         const base = entries.filter(entry => entry.id !== sourceId)
@@ -1955,13 +1976,15 @@ window.__ModuleLoader__.load({
       }
 
       const startDrag = (event, item) => {
-        if (event.button !== 0) return
+        const touch = event.touches && event.touches[0]
+        if (!touch && event.button !== 0) return
+        const isTouch = Boolean(touch)
+        const startX = touch ? touch.clientX : event.clientX
+        const startY = touch ? touch.clientY : event.clientY
         event.preventDefault()
         if (keyboardPick) cancelKeyboardPick()
         try { event.currentTarget.focus({ preventScroll: true }) } catch { try { event.currentTarget.focus() } catch { /* 忽略 */ } }
-        const startX = event.clientX
-        const startY = event.clientY
-        const state = { id: item.id, active: false, target: null, altKey: false, cleanup: null }
+        const state = { id: item.id, active: false, target: null, altKey: false, isTouch, cleanup: null }
         dragRef.current = state
         setArmedId(item.id)
 
@@ -1993,6 +2016,9 @@ window.__ModuleLoader__.load({
         const cleanup = () => {
           window.removeEventListener('mousemove', onMove)
           window.removeEventListener('mouseup', onUp)
+          window.removeEventListener('touchmove', onMove)
+          window.removeEventListener('touchend', onUp)
+          window.removeEventListener('touchcancel', onCancel)
           if (dragRef.current === state) dragRef.current = null
           document.body.style.cursor = ''
           document.body.style.userSelect = ''
@@ -2001,21 +2027,27 @@ window.__ModuleLoader__.load({
           setDropTarget(null)
         }
         const onMove = (moveEvent) => {
-          if (!state.active && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 5) return
+          const pointer = isTouch ? (moveEvent.touches[0] || moveEvent.changedTouches[0]) : moveEvent
+          if (!pointer) return
+          if (isTouch && state.active && moveEvent.cancelable) moveEvent.preventDefault()
+          if (!state.active && Math.hypot(pointer.clientX - startX, pointer.clientY - startY) < (isTouch ? 8 : 5)) return
           if (!state.active) {
             state.active = true
             if (tourStep >= 0) endTour()
             document.body.style.cursor = 'grabbing'
             document.body.style.userSelect = 'none'
-            setDrag({ type: 'entry', id: item.id, name: item.name, project: item.project, x: moveEvent.clientX, y: moveEvent.clientY })
+            setDrag({ type: 'entry', id: item.id, name: item.name, project: item.project, x: pointer.clientX, y: pointer.clientY })
           }
           if (ghostRef.current) {
-            ghostRef.current.style.transform = 'translate3d(' + (moveEvent.clientX + 14) + 'px, ' + (moveEvent.clientY + 14) + 'px, 0) rotate(-2deg)'
+            const offsetX = isTouch ? -12 : 14
+            const offsetY = isTouch ? -44 : 14
+            ghostRef.current.style.transform = 'translate3d(' + (pointer.clientX + offsetX) + 'px, ' + (pointer.clientY + offsetY) + 'px, 0) rotate(-2deg)'
           }
           state.altKey = Boolean(moveEvent.altKey)
-          setTarget(resolveTarget(moveEvent.clientX, moveEvent.clientY, state.altKey))
+          setTarget(resolveTarget(pointer.clientX, pointer.clientY, state.altKey))
         }
-        const onUp = async () => {
+        const onUp = async (endEvent) => {
+          if (isTouch && endEvent && endEvent.cancelable) endEvent.preventDefault()
           const target = state.target
           const active = state.active
           cleanup()
@@ -2037,9 +2069,16 @@ window.__ModuleLoader__.load({
             moveToGroup(item.id, '')
           }
         }
+        const onCancel = () => { cleanup() }
         state.cleanup = cleanup
-        window.addEventListener('mousemove', onMove)
-        window.addEventListener('mouseup', onUp)
+        if (isTouch) {
+          window.addEventListener('touchmove', onMove, { passive: false })
+          window.addEventListener('touchend', onUp)
+          window.addEventListener('touchcancel', onCancel)
+        } else {
+          window.addEventListener('mousemove', onMove)
+          window.addEventListener('mouseup', onUp)
+        }
       }
 
       const keyboardTargetsFor = (sourceId) => {
@@ -2151,6 +2190,7 @@ window.__ModuleLoader__.load({
             role: 'button', tabIndex: 0,
             title: t('dragHint'), 'aria-label': t('dragHint'),
             onMouseDown: event => startDrag(event, item),
+            onTouchStart: event => startDrag(event, item),
             onKeyDown: event => handleKeyboardKey(event, item),
           }, h(GripIcon)),
           h('button', {
