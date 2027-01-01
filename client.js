@@ -1308,8 +1308,10 @@ window.__ModuleLoader__.load({
         if (!result || !result.ok) throw new Error(t('loadError'))
         setItems(Array.isArray(result.value) ? result.value : [])
         setNotice(null)
+        return true
       }).catch(error => {
         setNotice({ kind: 'error', text: error && error.message ? error.message : t('loadError') })
+        return false
       }).finally(() => { setLoading(false) })
 
       useEffect(() => { void load() }, [])
@@ -1576,10 +1578,12 @@ window.__ModuleLoader__.load({
           const submittedImages = imagesOf(draft).length
           const savedImages = imagesOf(result.value).length
           setDraft(null)
-          setNotice(savedImages < submittedImages
-            ? { kind: 'error', text: t('imageFileTooLarge') }
-            : { kind: 'ok', text: t('saved') })
-          return load()
+          return load().then(reloaded => {
+            if (!reloaded) return
+            setNotice(savedImages < submittedImages
+              ? { kind: 'error', text: t('imageFileTooLarge') }
+              : { kind: 'ok', text: t('saved') })
+          })
         }).catch(error => {
           setNotice({ kind: 'error', text: error && error.message ? error.message : t('saveError') })
         }).finally(() => { setBusy(false) })
@@ -1590,8 +1594,9 @@ window.__ModuleLoader__.load({
         api.remove(id).then(result => {
           if (!result || !result.ok) throw new Error(t('deleteError'))
           setConfirmId(null)
-          setNotice({ kind: 'ok', text: t('movedToTrash') })
-          return load()
+          return load().then(reloaded => {
+            if (reloaded) setNotice({ kind: 'ok', text: t('movedToTrash') })
+          })
         }).catch(error => {
           setNotice({ kind: 'error', text: error && error.message ? error.message : t('deleteError') })
         }).finally(() => { setBusy(false) })
@@ -2225,7 +2230,7 @@ window.__ModuleLoader__.load({
               title: review && stale && st !== 'pending' ? t('staleHint', { d: STALE_DAYS }) : statusLabel(st, t),
             }, statusLabel(st, t)),
             item.project && h('span', { className: 'qref88432619-tag' }, item.project),
-            Array.isArray(item.tags) && item.tags.slice(0, 3).map(tag => {
+            Array.isArray(item.tags) && item.tags.map(tag => {
               const source = tagSourceOf(item, tag)
               return h('span', {
                 key: tag,
