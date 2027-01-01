@@ -3109,7 +3109,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'layout', 'remote'],
+      inject: ['slots', 'locale', 'layout', 'remote', 'sessions', 'uiWorkspace'],
       async apply(ctx) {
         ctx.effect(() => {
           const disposers = Object.keys(DICTS).map(locale => ctx.locale.register(NS, locale, DICTS[locale]))
