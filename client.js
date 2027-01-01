@@ -1253,6 +1253,10 @@ window.__ModuleLoader__.load({
       const imageInputRef = useRef(null)
       const [imageUrlDraft, setImageUrlDraft] = useState('')
       const [lightbox, setLightbox] = useState(null)
+      const draftFormRef = useRef(null)
+      const groupFormRef = useRef(null)
+      const [draftOpenSeq, setDraftOpenSeq] = useState(0)
+      const [groupOpenSeq, setGroupOpenSeq] = useState(0)
 
       useEffect(() => () => {
         if (dragRef.current?.cleanup) dragRef.current.cleanup()
@@ -1266,6 +1270,16 @@ window.__ModuleLoader__.load({
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
       }, [lightbox])
+      useEffect(() => {
+        if (!draftOpenSeq) return
+        const form = draftFormRef.current
+        if (form && typeof form.scrollIntoView === 'function') form.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      }, [draftOpenSeq])
+      useEffect(() => {
+        if (!groupOpenSeq) return
+        const form = groupFormRef.current
+        if (form && typeof form.scrollIntoView === 'function') form.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      }, [groupOpenSeq])
 
       const flash = (id) => {
         setFlashId(id)
@@ -2276,7 +2290,7 @@ window.__ModuleLoader__.load({
                 }, t('viewSession')),
               h('button', {
                 type: 'button', className: 'qref88432619-btn',
-                onClick: () => { setDraft({ ...item, tags: (item.tags || []).join(', '), status: statusOf(item) }); setGroupDraft(null); setConfirmId(null); setNotice(null) },
+                onClick: () => { setDraft({ ...item, tags: (item.tags || []).join(', '), status: statusOf(item) }); setDraftOpenSeq(n => n + 1); setGroupDraft(null); setConfirmId(null); setNotice(null) },
               }, t('edit')),
               h('button', {
                 type: 'button', className: 'qref88432619-btn qref88432619-danger',
@@ -2339,7 +2353,7 @@ window.__ModuleLoader__.load({
               }, '▾ ' + t('filtersBtn')),
               h('button', {
                 type: 'button', className: 'qref88432619-btn qref88432619-primary',
-                onClick: () => { setDraft(emptyDraft()); setGroupDraft(null); setConfirmId(null); setConfirmGroupId(null); setNotice(null) },
+                onClick: () => { setDraft(emptyDraft()); setDraftOpenSeq(n => n + 1); setGroupDraft(null); setConfirmId(null); setConfirmGroupId(null); setNotice(null) },
               }, '+ ' + t('add')),
               h('div', { className: 'qref88432619-moreWrap' },
                 h('button', {
@@ -2355,7 +2369,7 @@ window.__ModuleLoader__.load({
                   h('button', {
                     type: 'button', className: 'qref88432619-moreItem',
                     'data-qref-tour': 'newGroup',
-                    onClick: () => { setMoreOpen(false); setGroupDraft({ id: '', name: '', order: undefined }); setDraft(null); setConfirmId(null); setConfirmGroupId(null); setNotice(null) },
+                onClick: () => { setMoreOpen(false); setGroupDraft({ id: '', name: '', order: undefined }); setGroupOpenSeq(n => n + 1); setDraft(null); setConfirmId(null); setConfirmGroupId(null); setNotice(null) },
                   }, t('newGroup')),
                   h('button', {
                     type: 'button', className: 'qref88432619-moreItem',
@@ -2399,7 +2413,7 @@ window.__ModuleLoader__.load({
             className: 'qref88432619-notice' + (notice.kind === 'error' ? ' qref88432619-error' : ' qref88432619-noticeOk'),
             role: notice.kind === 'error' ? 'alert' : 'status',
           }, h('span', null, notice.kind === 'error' ? '⚠' : '✓'), notice.text),
-          groupDraft && h('form', { className: 'qref88432619-card qref88432619-form', onSubmit: submitGroup },
+          groupDraft && h('form', { ref: groupFormRef, className: 'qref88432619-card qref88432619-form', onSubmit: submitGroup },
             h('div', { className: 'qref88432619-field' },
               h('label', { className: 'qref88432619-label' }, t('groupName')),
               h('input', {
@@ -2410,7 +2424,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'qref88432619-formActions' },
               h('button', { type: 'button', className: 'qref88432619-btn', onClick: () => setGroupDraft(null) }, t('cancel')),
               h('button', { type: 'submit', className: 'qref88432619-btn qref88432619-primary', disabled: busy }, t('save')))),
-          draft && h('form', { className: 'qref88432619-card qref88432619-form', onSubmit: submit },
+          draft && h('form', { ref: draftFormRef, className: 'qref88432619-card qref88432619-form', onSubmit: submit },
             h('div', { className: 'qref88432619-formGrid' },
               h('div', { className: 'qref88432619-field' },
                 h('label', { className: 'qref88432619-label' }, t('name')),
@@ -2694,6 +2708,7 @@ window.__ModuleLoader__.load({
                         title: t('renameGroup'),
                         onClick: () => {
                           setGroupDraft({ id: group.id, name: group.name, order: group.order })
+                          setGroupOpenSeq(n => n + 1)
                           setDraft(null)
                           setNotice(null)
                         },
